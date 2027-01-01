@@ -20,12 +20,15 @@ var _dl_path := ""
 
 func _ready() -> void:
 	_http_check = HTTPRequest.new()
-	_http_check.timeout = 10.0
+	_http_check.timeout = 12.0
+	_http_check.use_threads = true
 	add_child(_http_check)
 	_http_check.request_completed.connect(_on_check_completed)
 
 	_http_dl = HTTPRequest.new()
-	_http_dl.timeout = 120.0
+	_http_dl.timeout = 180.0
+	_http_dl.use_threads = true
+	_http_dl.max_redirects = 10
 	add_child(_http_dl)
 	_http_dl.request_completed.connect(_on_download_completed)
 
@@ -35,7 +38,9 @@ func _process(_delta: float) -> void:
 		var total := _http_dl.get_body_size()
 		var got := _http_dl.get_downloaded_bytes()
 		if total > 0:
-			download_progress.emit(clampf(float(got) / float(total), 0.0, 1.0))
+			var ratio := clampf(float(got) / float(total), 0.0, 1.0)
+			download_progress.emit(ratio)
+			update_status.emit("İndiriliyor (%s): %%%d" % [latest_version, int(ratio * 100.0)], Color("#3cf2ff"))
 
 
 func check_for_updates() -> void:
@@ -50,11 +55,14 @@ func check_for_updates() -> void:
 
 
 func _on_check_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	if result != HTTPRequest.RESULT_SUCCESS or response_code == 404:
-		update_status.emit("Sürüm: v%s • Güncel (GitHub Release bekleniyor)" % APP_VERSION, Color("#94a3b8"))
+	if result != HTTPRequest.RESULT_SUCCESS:
+		update_status.emit("Sürüm: v%s • Çevrimdışı (kontrol atlandı)" % APP_VERSION, Color("#94a3b8"))
+		return
+	if response_code == 404:
+		update_status.emit("Sürüm: v%s • Güncel (Henüz Release yok)" % APP_VERSION, Color("#94a3b8"))
 		return
 	if response_code != 200:
-		update_status.emit("Sürüm: v%s • Kontrol yapılamadı (HTTP %d)" % [APP_VERSION, response_code], Color("#94a3b8"))
+		update_status.emit("Sürüm: v%s • Kontrol hatası (HTTP %d)" % [APP_VERSION, response_code], Color("#94a3b8"))
 		return
 
 	var json := JSON.new()
@@ -69,7 +77,6 @@ func _on_check_completed(result: int, response_code: int, _headers: PackedString
 	release_url = str(data.get("html_url", "https://github.com/%s/releases" % GITHUB_REPO))
 	var notes := str(data.get("body", ""))
 
-	# Find .exe asset in the release
 	download_url = ""
 	var assets = data.get("assets", [])
 	if assets is Array:
@@ -103,6 +110,9 @@ func start_download_and_apply() -> void:
 		return
 
 	_dl_path = ProjectSettings.globalize_path("user://update_new.exe")
+	if FileAccess.file_exists(_dl_path):
+		DirAccess.remove_absolute(_dl_path)
+
 	_http_dl.download_file = _dl_path
 	_is_downloading = true
 	update_status.emit("Güncelleme indiriliyor (%s)..." % latest_version, Color("#3cf2ff"))
@@ -119,18 +129,43 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
 		update_status.emit("İndirme başarısız (HTTP %d)." % response_code, Color("#f87171"))
 		return
 
+	# Validate downloaded EXE is complete and non-empty (> 1 MB)
+	if not FileAccess.file_exists(_dl_path):
+		update_status.emit("İndirilen dosya bulunamadı.", Color("#f87171"))
+		return
+	var f := FileAccess.open(_dl_path, FileAccess.READ)
+	var file_size := f.get_length() if f != null else 0
+	if f != null:
+		f.close()
+	if file_size < 1000000:
+		DirAccess.remove_absolute(_dl_path)
+		update_status.emit("İndirilen dosya geçersiz veya eksik.", Color("#f87171"))
+		return
+
 	download_progress.emit(1.0)
 	update_status.emit("Güncelleme indirildi! Uygulama yeniden başlatılıyor...", Color("#4ade80"))
 	_apply_windows_update_and_restart()
 
 
 func _apply_windows_update_and_restart() -> void:
-	var exe_path := OS.get_executable_path()
+	var exe_path := OS.get_executable_path().replace("/", "\\")
+	var src_path := _dl_path.replace("/", "\\")
 	var bat_path := ProjectSettings.globalize_path("user://apply_update.bat")
+
+	# Retry loop ensures copy succeeds even if game or antivirus briefly locks the EXE
 	var bat_content := "@echo off\r\n"
-	bat_content += "timeout /t 2 /nobreak >nul\r\n"
-	bat_content += "copy /Y \"%s\" \"%s\" >nul\r\n" % [_dl_path, exe_path]
-	bat_content += "del /F /Q \"%s\" >nul\r\n" % _dl_path
+	bat_content += "set /a tries=0\r\n"
+	bat_content += ":retry\r\n"
+	bat_content += "set /a tries+=1\r\n"
+	bat_content += "ping 127.0.0.1 -n 2 >nul\r\n"
+	bat_content += "copy /Y \"%s\" \"%s\" >nul 2>&1\r\n" % [src_path, exe_path]
+	bat_content += "if errorlevel 1 (\r\n"
+	bat_content += "  if %tries% LSS 15 goto retry\r\n"
+	bat_content += "  echo Guncelleme uygulanamadi. Lutfen manuel yeniden baslatin.\r\n"
+	bat_content += "  pause\r\n"
+	bat_content += "  exit /b 1\r\n"
+	bat_content += ")\r\n"
+	bat_content += "del /F /Q \"%s\" >nul 2>&1\r\n" % src_path
 	bat_content += "start \"\" \"%s\"\r\n" % exe_path
 	bat_content += "del \"%~f0\" >nul 2>&1\r\n"
 
@@ -141,7 +176,7 @@ func _apply_windows_update_and_restart() -> void:
 	f.store_string(bat_content)
 	f.close()
 
-	OS.create_process("cmd.exe", ["/c", bat_path])
+	OS.create_process("cmd.exe", ["/c", bat_path.replace("/", "\\")])
 	get_tree().quit()
 
 
