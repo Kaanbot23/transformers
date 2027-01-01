@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <ellipse cx="32" cy="48" rx="18" ry="7" fill="#3b1d0c" opacity="0.2"/>
+  <circle cx="22" cy="36" r="12" fill="#5c7a3b" stroke="#2d3f1a" stroke-width="2.5"/>
+  <circle cx="42" cy="38" r="11" fill="#4f6b32" stroke="#2d3f1a" stroke-width="2.5"/>
+  <circle cx="32" cy="26" r="13" fill="#6f9147" stroke="#2d3f1a" stroke-width="2.5"/>
+  <circle cx="28" cy="22" r="5" fill="#8fb362" opacity="0.85"/>
+  <!-- Tiny desert flowers -->
+  <circle cx="24" cy="32" r="2.5" fill="#fde047"/>
+  <circle cx="40" cy="34" r="2.2" fill="#fb923c"/>
+</svg>

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Soft ground shadow -->
+  <ellipse cx="64" cy="108" rx="34" ry="12" fill="#000000" opacity="0.28"/>
+  <!-- Left & right wheels/exhaust fins (back) -->
+  <rect x="18" y="44" width="16" height="32" rx="6" fill="#2b2d38" stroke="#14151c" stroke-width="3"/>
+  <rect x="94" y="44" width="16" height="32" rx="6" fill="#2b2d38" stroke="#14151c" stroke-width="3"/>
+  <!-- Yellow wing/door fins -->
+  <path d="M26 52 L6 30 L28 38 Z" fill="#f7c924" stroke="#1a1a22" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M102 52 L122 30 L100 38 Z" fill="#f7c924" stroke="#1a1a22" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M26 52 L14 38 L29 44 Z" fill="#ffea78"/>
+  <path d="M102 52 L114 38 L99 44 Z" fill="#ffea78"/>
+  <!-- Legs/boots -->
+  <rect x="42" y="90" width="17" height="20" rx="6" fill="#2b2d38" stroke="#14151c" stroke-width="3"/>
+  <rect x="69" y="90" width="17" height="20" rx="6" fill="#2b2d38" stroke="#14151c" stroke-width="3"/>
+  <rect x="44" y="98" width="13" height="8" rx="3" fill="#f7c924"/>
+  <rect x="71" y="98" width="13" height="8" rx="3" fill="#f7c924"/>
+  <!-- Torso (chest car hood) -->
+  <rect x="34" y="58" width="60" height="38" rx="12" fill="#f7c924" stroke="#1a1a22" stroke-width="3.5"/>
+  <!-- Racing stripes -->
+  <rect x="52" y="59" width="8" height="36" fill="#262832"/>
+  <rect x="68" y="59" width="8" height="36" fill="#262832"/>
+  <!-- Chest plate highlight -->
+  <path d="M40 64 Q64 56 88 64 L84 74 Q64 68 44 74 Z" fill="#ffe97a" opacity="0.75"/>
+  <!-- Core cyan glow -->
+  <circle cx="64" cy="79" r="6" fill="#3cf2ff" stroke="#14151c" stroke-width="2.5"/>
+  <circle cx="64" cy="79" r="2.5" fill="#ffffff"/>
+  <!-- Left shoulder & arm -->
+  <rect x="20" y="60" width="18" height="24" rx="8" fill="#f7c924" stroke="#1a1a22" stroke-width="3"/>
+  <rect x="22" y="74" width="14" height="14" rx="5" fill="#2b2d38" stroke="#14151c" stroke-width="2.5"/>
+  <!-- Right shoulder & blaster arm -->
+  <rect x="90" y="60" width="18" height="24" rx="8" fill="#f7c924" stroke="#1a1a22" stroke-width="3"/>
+  <rect x="92" y="74" width="16" height="14" rx="5" fill="#2b2d38" stroke="#14151c" stroke-width="2.5"/>
+  <rect x="102" y="76" width="12" height="10" rx="3" fill="#4f566b" stroke="#14151c" stroke-width="2.5"/>
+  <circle cx="113" cy="81" r="3" fill="#3cf2ff"/>
+  <!-- Chibi Head -->
+  <rect x="31" y="16" width="66" height="48" rx="20" fill="#f7c924" stroke="#1a1a22" stroke-width="3.5"/>
+  <!-- Antenna horns -->
+  <path d="M42 18 L34 4 L48 14 Z" fill="#f7c924" stroke="#1a1a22" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M86 18 L94 4 L80 14 Z" fill="#f7c924" stroke="#1a1a22" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Helmet crest stripe -->
+  <rect x="57" y="16" width="14" height="16" rx="4" fill="#262832"/>
+  <rect x="61" y="18" width="6" height="8" rx="2" fill="#e63946"/>
+  <!-- Ear vents -->
+  <rect x="25" y="34" width="9" height="16" rx="4" fill="#2b2d38" stroke="#1a1a22" stroke-width="2.5"/>
+  <rect x="94" y="34" width="9" height="16" rx="4" fill="#2b2d38" stroke="#1a1a22" stroke-width="2.5"/>
+  <!-- Visor / face mask -->
+  <rect x="38" y="30" width="52" height="24" rx="9" fill="#1e202a"/>
+  <!-- Glowing friendly cyan eyes -->
+  <ellipse cx="51" cy="42" rx="8" ry="6.5" fill="#2be4ff"/>
+  <ellipse cx="77" cy="42" rx="8" ry="6.5" fill="#2be4ff"/>
+  <ellipse cx="53" cy="40" rx="3" ry="2.5" fill="#ffffff"/>
+  <ellipse cx="79" cy="40" rx="3" ry="2.5" fill="#ffffff"/>
+  <!-- Mouth grill -->
+  <path d="M56 56 L72 56 L69 62 L59 62 Z" fill="#4f566b" stroke="#1a1a22" stroke-width="2"/>
+  <!-- Head highlight -->
+  <path d="M40 24 Q64 17 88 24" fill="none" stroke="#ffef99" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+</svg>
