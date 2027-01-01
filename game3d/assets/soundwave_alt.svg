@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 166 106" width="166" height="106">
+  <ellipse cx="83" cy="56" rx="70" ry="38" fill="#000000" opacity="0.34"/>
+  <!-- Stealth Sonic Recon Drone / Armored Boom-Carrier -->
+  <polygon points="18,22 132,14 156,53 132,92 18,84 8,53" fill="#1d4ed8" stroke="#0f172a" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Central Gold-rimmed Acoustic Core -->
+  <rect x="46" y="26" width="68" height="54" rx="8" fill="#0f172a" stroke="#facc15" stroke-width="3.5"/>
+  <!-- Sonic emitter speakers -->
+  <circle cx="68" cy="53" r="14" fill="#1e3a8a" stroke="#38bdf8" stroke-width="3"/>
+  <circle cx="68" cy="53" r="5" fill="#38bdf8"/>
+  <circle cx="96" cy="53" r="14" fill="#1e3a8a" stroke="#38bdf8" stroke-width="3"/>
+  <circle cx="96" cy="53" r="5" fill="#38bdf8"/>
+  <!-- Red forward sensor visor -->
+  <rect x="132" y="34" width="12" height="38" rx="4" fill="#ef4444" stroke="#0f172a" stroke-width="2"/>
+</svg>

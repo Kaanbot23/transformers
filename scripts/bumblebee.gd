@@ -3,8 +3,11 @@ extends CharacterBody2D
 
 signal health_changed(current: int, max_hp: int)
 signal dash_changed(ratio: float)
+signal special_changed(ratio: float)
 signal form_changed(is_vehicle: bool, char_id: String)
 signal fired(dir: Vector2, char_id: String)
+signal special_used(dir: Vector2, char_id: String, bomb_kind: String)
+signal bomb_detonated(pos: Vector2, color_hex: String, bomb_kind: String)
 signal dashed()
 signal transformed(is_vehicle: bool)
 signal rammed(enemy_pos: Vector2)
@@ -13,7 +16,8 @@ signal died(attacker_peer_id: int)
 signal respawned()
 
 var peer_id := 1
-var character_id := "bumblebee" # "bumblebee" or "optimus"
+var character_id := "bumblebee"
+var cosmetic_level := 1
 var display_name := "Bumblebee"
 var is_local := true
 var is_server_sim := true
@@ -25,20 +29,25 @@ var energon_count := 0
 var respawn_timer := 0.0
 var next_proj_id_cb: Callable
 
-# Dynamic character stats
+# Dynamic character stats (loaded from GameData)
 var max_health := 100
 var health := 100
-var robot_speed := 315.0
-var vehicle_speed := 545.0
-var dash_speed := 790.0
+var robot_speed := 325.0
+var vehicle_speed := 560.0
+var dash_speed := 810.0
 var dash_duration := 0.17
-var dash_cooldown := 1.05
+var dash_cooldown := 1.0
 var shoot_cooldown := 0.15
 var bolt_damage := 24
-var bolt_speed := 760.0
+var bolt_speed := 770.0
 var bolt_style := "plasma"
 var bolt_piercing := false
 var ram_damage := 30
+var special_kind := "stinger"
+var special_cooldown := 3.4
+var special_damage := 72
+var special_radius := 145.0
+var special_color_hex := "#facc15"
 var invuln_duration := 0.68
 var active := false
 
@@ -46,6 +55,7 @@ var aim_dir := Vector2.RIGHT
 var is_dashing := false
 var _dash_timer := 0.0
 var _dash_cd_timer := 0.0
+var _special_cd_timer := 0.0
 var _dash_dir := Vector2.RIGHT
 var _shoot_timer := 0.0
 var _invuln_timer := 0.0
@@ -80,7 +90,6 @@ func _ready() -> void:
 	add_child(shape)
 
 	_sprite = Sprite2D.new()
-	_sprite.modulate = player_tint
 	add_child(_sprite)
 
 	_aim_ring = _AimPointer.new()
@@ -93,8 +102,8 @@ func _ready() -> void:
 	_name_label.add_theme_color_override("font_outline_color", Color(0.04, 0.05, 0.1, 0.95))
 	_name_label.add_theme_constant_override("outline_size", 4)
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_name_label.position = Vector2(-80, -60)
-	_name_label.size = Vector2(160, 22)
+	_name_label.position = Vector2(-100, -62)
+	_name_label.size = Vector2(200, 22)
 	_name_label.z_index = 25
 	add_child(_name_label)
 
@@ -105,57 +114,59 @@ func _ready() -> void:
 
 
 func apply_character(char_id: String) -> void:
-	character_id = char_id if char_id == "optimus" else "bumblebee"
-	if character_id == "optimus":
-		max_health = 160
-		robot_speed = 245.0
-		vehicle_speed = 435.0
-		dash_speed = 660.0
-		dash_cooldown = 1.35
-		shoot_cooldown = 0.34
-		bolt_damage = 54
-		bolt_speed = 680.0
-		bolt_style = "ion"
-		bolt_piercing = true
-		ram_damage = 52
-		_tex_robot = load("res://assets/optimus_robot.svg")
-		_tex_vehicle = load("res://assets/optimus_truck.svg")
-		if _name_label != null:
-			_name_label.add_theme_color_override("font_color", Color("#60a5fa"))
-	else:
-		max_health = 100
-		robot_speed = 315.0
-		vehicle_speed = 545.0
-		dash_speed = 790.0
-		dash_cooldown = 1.05
-		shoot_cooldown = 0.15
-		bolt_damage = 24
-		bolt_speed = 760.0
-		bolt_style = "plasma"
-		bolt_piercing = false
-		ram_damage = 30
-		_tex_robot = load("res://assets/bumblebee.svg")
-		_tex_vehicle = load("res://assets/bumblebee_car.svg")
-		if _name_label != null:
-			_name_label.add_theme_color_override("font_color", Color("#fde047"))
+	character_id = char_id if GameData.CHARACTERS.has(char_id) else "bumblebee"
+	var cfg := GameData.get_char(character_id)
+	max_health = int(cfg["max_health"])
+	robot_speed = float(cfg["robot_speed"])
+	vehicle_speed = float(cfg["vehicle_speed"])
+	dash_speed = float(cfg["dash_speed"])
+	dash_cooldown = float(cfg["dash_cooldown"])
+	shoot_cooldown = float(cfg["shoot_cooldown"])
+	bolt_damage = int(cfg["bolt_damage"])
+	bolt_speed = float(cfg["bolt_speed"])
+	bolt_style = str(cfg["bolt_style"])
+	bolt_piercing = bool(cfg["bolt_piercing"])
+	ram_damage = int(cfg["ram_damage"])
+	special_kind = str(cfg["special_kind"])
+	special_cooldown = float(cfg["special_cd"])
+	special_damage = int(cfg["special_damage"])
+	special_radius = float(cfg["special_radius"])
+	special_color_hex = str(cfg["special_color"])
+
+	_tex_robot = load(str(cfg["robot_tex"]))
+	_tex_vehicle = load(str(cfg["vehicle_tex"]))
+	if _name_label != null:
+		_name_label.add_theme_color_override("font_color", Color(str(cfg["accent"])))
+	if _sprite != null and not is_downed and _invuln_timer <= 0.0:
+		_sprite.modulate = player_tint
 	_update_form_visual()
+
+
+func _effective_tint() -> Color:
+	return player_tint
 
 
 func _update_form_visual() -> void:
 	if _sprite == null:
 		return
+	var is_heavy := (character_id == "optimus" or character_id == "ironhide")
 	if is_vehicle:
 		_sprite.texture = _tex_vehicle
-		_sprite.scale = Vector2(0.72, 0.72) if character_id == "optimus" else Vector2(0.68, 0.68)
+		_sprite.scale = Vector2(0.72, 0.72) if is_heavy else Vector2(0.68, 0.68)
 		_sprite.flip_h = false
 	else:
 		_sprite.texture = _tex_robot
-		_sprite.scale = Vector2(0.64, 0.64) if character_id == "optimus" else Vector2(0.62, 0.62)
+		_sprite.scale = Vector2(0.65, 0.65) if is_heavy else Vector2(0.62, 0.62)
 		_sprite.rotation = 0.0
 
 
 func set_display_name(new_name: String) -> void:
 	display_name = new_name
+	_refresh_label()
+
+
+func set_cosmetic_level(lv: int) -> void:
+	cosmetic_level = maxi(1, lv)
 	_refresh_label()
 
 
@@ -168,7 +179,7 @@ func _refresh_label() -> void:
 		else:
 			_name_label.text = "%s [DEVRE DIŞI]" % display_name
 	else:
-		_name_label.text = display_name
+		_name_label.text = "Lv.%d %s" % [cosmetic_level, display_name]
 
 
 func set_vehicle_mode(vehicle: bool, emit_fx: bool = false) -> void:
@@ -177,7 +188,7 @@ func set_vehicle_mode(vehicle: bool, emit_fx: bool = false) -> void:
 	is_vehicle = vehicle
 	_update_form_visual()
 	if emit_fx:
-		var col := Color("#38bdf8") if character_id == "optimus" else Color("#facc15")
+		var col := Color(special_color_hex)
 		SparkBurst.spawn(get_parent(), global_position, col, 14, 190.0, 5.5, 0.34)
 		transformed.emit(is_vehicle)
 	form_changed.emit(is_vehicle, character_id)
@@ -195,13 +206,14 @@ func reset_player(spawn_pos: Vector2 = Vector2.ZERO) -> void:
 	is_dashing = false
 	_dash_timer = 0.0
 	_dash_cd_timer = 0.0
+	_special_cd_timer = 0.0
 	_shoot_timer = 0.0
 	_invuln_timer = 0.5
 	_transform_cd = 0.0
 	_ram_cooldowns.clear()
 	_update_form_visual()
 	if _sprite != null:
-		_sprite.modulate = player_tint
+		_sprite.modulate = _effective_tint()
 		_sprite.visible = true
 	if _aim_ring != null:
 		_aim_ring.visible = true
@@ -209,6 +221,7 @@ func reset_player(spawn_pos: Vector2 = Vector2.ZERO) -> void:
 	_refresh_label()
 	health_changed.emit(health, max_health)
 	dash_changed.emit(1.0)
+	special_changed.emit(1.0)
 	form_changed.emit(is_vehicle, character_id)
 
 
@@ -222,7 +235,7 @@ func revive(hp_amount: int = 100, spawn_pos: Variant = null) -> void:
 	_invuln_timer = 1.6
 	collision_layer = 1 << 1
 	if _sprite != null:
-		_sprite.modulate = player_tint
+		_sprite.modulate = _effective_tint()
 		_sprite.visible = true
 	if _aim_ring != null:
 		_aim_ring.visible = true
@@ -243,11 +256,12 @@ func refund_dash(fraction: float) -> void:
 	dash_changed.emit(get_dash_ratio())
 
 
-func apply_network_state(pos: Vector2, angle: float, hp: int, downed: bool, dash_ratio: float, dashing: bool, new_name: String, char_id: String, vehicle: bool, r_timer: float = 0.0) -> void:
+func apply_network_state(pos: Vector2, angle: float, hp: int, downed: bool, dash_ratio: float, dashing: bool, new_name: String, char_id: String, vehicle: bool, r_timer: float = 0.0, lv: int = 1) -> void:
 	_target_pos = pos
 	aim_dir = Vector2.from_angle(angle)
 	is_dashing = dashing
 	respawn_timer = r_timer
+	cosmetic_level = maxi(1, lv)
 	if char_id != character_id:
 		apply_character(char_id)
 	if vehicle != is_vehicle:
@@ -267,9 +281,12 @@ func get_dash_ratio() -> float:
 	return clampf(1.0 - _dash_cd_timer / dash_cooldown, 0.0, 1.0)
 
 
+func get_special_ratio() -> float:
+	return clampf(1.0 - _special_cd_timer / special_cooldown, 0.0, 1.0)
+
+
 func _physics_process(delta: float) -> void:
 	# Always tick cooldowns & invulnerability on BOTH local and remote players
-	# (Crucial: Host needs these ticking for remote Clients so they can shoot and take damage!)
 	for k in _ram_cooldowns.keys():
 		_ram_cooldowns[k] = float(_ram_cooldowns[k]) - delta
 		if float(_ram_cooldowns[k]) <= 0.0:
@@ -281,6 +298,10 @@ func _physics_process(delta: float) -> void:
 		_dash_cd_timer = maxf(0.0, _dash_cd_timer - delta)
 		if is_local:
 			dash_changed.emit(get_dash_ratio())
+	if _special_cd_timer > 0.0:
+		_special_cd_timer = maxf(0.0, _special_cd_timer - delta)
+		if is_local:
+			special_changed.emit(get_special_ratio())
 	if _shoot_timer > 0.0:
 		_shoot_timer = maxf(0.0, _shoot_timer - delta)
 	if _invuln_timer > 0.0:
@@ -297,7 +318,7 @@ func _physics_process(delta: float) -> void:
 		if is_server_sim and respawn_timer > 0.0:
 			respawn_timer = maxf(0.0, respawn_timer - delta)
 			if respawn_timer <= 0.0:
-				var rpos := Vector2(-240 if peer_id == 1 else 240, 0) if pvp_mode else Vector2.ZERO
+				var rpos := Vector2(-360 if peer_id == 1 else 360, 0) if pvp_mode else Vector2.ZERO
 				revive(max_health if pvp_mode else int(max_health * 0.7), rpos)
 		_refresh_label()
 		return
@@ -305,13 +326,13 @@ func _physics_process(delta: float) -> void:
 	collision_layer = 1 << 1
 	_refresh_label()
 
-	# Visual hit-invulnerability blink for both local and remote
+	# Visual hit-invulnerability blink
 	if _sprite != null:
 		if _invuln_timer > 0.0:
 			var blink := int(_invuln_timer * 18.0) % 2 == 0
-			_sprite.modulate = Color(1.0, 0.50, 0.50, 0.75) if blink else player_tint
+			_sprite.modulate = Color(1.0, 0.50, 0.50, 0.75) if blink else _effective_tint()
 		else:
-			_sprite.modulate = player_tint
+			_sprite.modulate = _effective_tint()
 
 	if not is_local:
 		var prev := global_position
@@ -364,7 +385,7 @@ func _physics_process(delta: float) -> void:
 		_dash_cd_timer = dash_cooldown
 		_invuln_timer = maxf(_invuln_timer, dash_duration + 0.08)
 		is_dashing = true
-		var dcol := Color("#38bdf8") if character_id == "optimus" else Color("#facc15")
+		var dcol := Color(special_color_hex)
 		SparkBurst.spawn(get_parent(), global_position, dcol, 14 if character_id == "optimus" else 10, 200.0, 5.5, 0.3)
 		if is_server_sim and character_id == "optimus":
 			_trigger_optimus_shockwave()
@@ -379,8 +400,7 @@ func _physics_process(delta: float) -> void:
 		_spark_accum += delta
 		if _spark_accum >= 0.025:
 			_spark_accum = 0.0
-			var scol := Color("#38bdf8") if character_id == "optimus" else Color("#fde047")
-			SparkBurst.spawn(get_parent(), global_position, scol, 3, 70.0, 4.0, 0.2)
+			SparkBurst.spawn(get_parent(), global_position, Color(special_color_hex), 3, 70.0, 4.0, 0.2)
 	else:
 		is_dashing = false
 		var target_vel := input_vec * base_speed
@@ -401,7 +421,7 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# Vehicle / Dash ramming against enemies OR rival player in PvP!
+	# Vehicle / Dash ramming against enemies OR rival player in PvP
 	if is_server_sim and (is_vehicle or is_dashing) and velocity.length() > 180.0:
 		for i in range(get_slide_collision_count()):
 			var col := get_slide_collision(i)
@@ -415,20 +435,28 @@ func _physics_process(delta: float) -> void:
 			if col_node.has_method("take_damage"):
 				_ram_cooldowns[cid] = 0.28
 				var push_dir: Vector2 = (col_node.global_position - global_position).normalized()
-				col_node.take_damage(ram_damage, push_dir * (420.0 if character_id == "optimus" else 310.0))
-				var rcol := Color("#38bdf8") if character_id == "optimus" else Color("#facc15")
-				SparkBurst.spawn(get_parent(), col_node.global_position, rcol, 10, 180.0, 5.0, 0.28)
+				col_node.take_damage(ram_damage, push_dir * (420.0 if character_id == "optimus" or character_id == "ironhide" else 310.0), peer_id)
+				SparkBurst.spawn(get_parent(), col_node.global_position, Color(special_color_hex), 10, 180.0, 5.0, 0.28)
 				rammed.emit(col_node.global_position)
 			elif pvp_mode and col_node.has_method("take_player_damage") and col_node != self:
 				_ram_cooldowns[cid] = 0.45
 				col_node.take_player_damage(int(ram_damage * 0.8), peer_id)
 				rammed.emit(col_node.global_position)
 
+	# LEFT CLICK (shoot / F / J) = Normal basic primary weapon fire
 	if not is_vehicle and Input.is_action_pressed("shoot") and _shoot_timer <= 0.0:
 		_shoot_timer = shoot_cooldown
 		if is_server_sim and _projectiles_parent != null:
 			_fire_bolt()
 		fired.emit(aim_dir, character_id)
+
+	# RIGHT CLICK (special / Q) = Character-specific special bomb ability!
+	if not is_vehicle and Input.is_action_pressed("special") and _special_cd_timer <= 0.0:
+		_special_cd_timer = special_cooldown
+		special_changed.emit(0.0)
+		if is_server_sim and _projectiles_parent != null:
+			fire_special_bomb()
+		special_used.emit(aim_dir, character_id, special_kind)
 
 
 func _trigger_optimus_shockwave() -> void:
@@ -437,7 +465,7 @@ func _trigger_optimus_shockwave() -> void:
 			var e_node := e as Node2D
 			var push: Vector2 = (e_node.global_position - global_position).normalized()
 			if e_node.has_method("take_damage"):
-				e_node.take_damage(26, push * 380.0)
+				e_node.take_damage(26, push * 380.0, peer_id)
 	if pvp_mode:
 		for p in get_tree().get_nodes_in_group("player"):
 			if p is Node2D and p != self and global_position.distance_to(p.global_position) < 125.0:
@@ -459,6 +487,47 @@ func _fire_bolt() -> void:
 	bolt.piercing = bolt_piercing
 	bolt.global_position = global_position + aim_dir * 28.0
 	_projectiles_parent.add_child(bolt)
+
+
+func fire_special_bomb() -> void:
+	if _projectiles_parent == null:
+		return
+	var angles: Array[float] = [0.0]
+	var spd := 460.0
+	var life := 0.85
+	if special_kind == "cluster":
+		angles = [-0.24, 0.0, 0.24]
+		spd = 520.0
+		life = 0.78
+	elif special_kind == "ion_nova":
+		spd = 420.0
+		life = 0.95
+	elif special_kind == "sonic":
+		spd = 490.0
+		life = 0.72
+	elif special_kind == "nano_heal":
+		spd = 430.0
+		life = 0.75
+
+	for ang in angles:
+		var bomb := Projectile.new()
+		if next_proj_id_cb.is_valid():
+			bomb.proj_id = int(next_proj_id_cb.call())
+		bomb.owner_peer_id = peer_id
+		bomb.is_pvp = pvp_mode
+		bomb.is_player = true
+		bomb.is_bomb = true
+		bomb.bolt_style = "bomb"
+		bomb.bomb_kind = special_kind
+		bomb.explosion_radius = special_radius
+		bomb.bomb_color_hex = special_color_hex
+		bomb.direction = aim_dir.rotated(ang)
+		bomb.speed = spd
+		bomb.damage = special_damage
+		bomb.lifetime = life
+		bomb.global_position = global_position + bomb.direction * 30.0
+		bomb.bomb_exploded.connect(func(pos, col_hex, bkind): bomb_detonated.emit(pos, col_hex, bkind))
+		_projectiles_parent.add_child(bomb)
 
 
 func take_player_damage(amount: int, attacker_peer_id: int = 0) -> void:

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 116" width="190" height="116">
+  <ellipse cx="95" cy="60" rx="80" ry="44" fill="#000000" opacity="0.38"/>
+  <!-- Heavy Armored Cybertronian Treads -->
+  <rect x="14" y="10" width="128" height="24" rx="8" fill="#1e293b" stroke="#020617" stroke-width="4"/>
+  <rect x="14" y="82" width="128" height="24" rx="8" fill="#1e293b" stroke="#020617" stroke-width="4"/>
+  <!-- Purple Decepticon Accent Stripes on Treads -->
+  <rect x="26" y="18" width="104" height="8" rx="3" fill="#7e22ce"/>
+  <rect x="26" y="90" width="104" height="8" rx="3" fill="#7e22ce"/>
+  <!-- Armored Gunmetal Hull -->
+  <polygon points="22,26 138,30 156,58 138,86 22,90" fill="#475569" stroke="#020617" stroke-width="4.5" stroke-linejoin="round"/>
+  <!-- Massive Fusion Cannon Barrel -->
+  <rect x="86" y="45" width="94" height="26" rx="7" fill="#1e293b" stroke="#020617" stroke-width="4"/>
+  <rect x="106" y="51" width="66" height="14" rx="4" fill="#581c87"/>
+  <circle cx="178" cy="58" r="10" fill="#c084fc"/>
+  <circle cx="178" cy="58" r="5" fill="#ffffff"/>
+  <!-- Turret Core -->
+  <polygon points="54,36 102,36 112,58 102,80 54,80 44,58" fill="#64748b" stroke="#020617" stroke-width="3.5"/>
+  <circle cx="78" cy="58" r="11" fill="#ff2a55" stroke="#020617" stroke-width="2.5"/>
+  <circle cx="78" cy="58" r="5" fill="#ffe4e8"/>
+</svg>

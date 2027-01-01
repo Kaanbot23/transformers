@@ -5,7 +5,7 @@ signal update_status(message: String, color: Color)
 signal update_available(version_tag: String, download_url: String, release_url: String, notes: String)
 signal download_progress(ratio: float)
 
-const APP_VERSION := "1.2.0"
+const APP_VERSION := "1.3.0"
 const GITHUB_REPO := "Kaanbot23/transformers"
 const LATEST_RELEASE_API := "https://api.github.com/repos/%s/releases/latest" % GITHUB_REPO
 
@@ -83,7 +83,7 @@ func _on_check_completed(result: int, response_code: int, _headers: PackedString
 		for a in assets:
 			if a is Dictionary:
 				var aname := str(a.get("name", "")).to_lower()
-				if aname.ends_with(".exe"):
+				if aname.ends_with(".exe") and not aname.contains("3d"):
 					download_url = str(a.get("browser_download_url", ""))
 					break
 
@@ -93,6 +93,15 @@ func _on_check_completed(result: int, response_code: int, _headers: PackedString
 		update_available.emit(tag, download_url, release_url, notes)
 	else:
 		update_status.emit("Sürüm: v%s • En güncel sürümde!" % APP_VERSION, Color("#4ade80"))
+
+
+func _get_safe_temp_dir() -> String:
+	var t := OS.get_environment("TEMP")
+	if t.is_empty():
+		t = OS.get_environment("TMP")
+	if t.is_empty():
+		t = ProjectSettings.globalize_path("user://")
+	return t.replace("/", "\\").trim_suffix("\\")
 
 
 func start_download_and_apply() -> void:
@@ -109,14 +118,18 @@ func start_download_and_apply() -> void:
 		update_status.emit("Editör modundasınız; sürüm sayfası tarayıcıda açıldı.", Color("#fde047"))
 		return
 
-	_dl_path = ProjectSettings.globalize_path("user://update_new.exe")
+	# Save to TEMP directory (avoids '&' in "Bumblebee & Optimus Co-op" user:// path!)
+	_dl_path = _get_safe_temp_dir() + "\\transformers_update_new.exe"
 	if FileAccess.file_exists(_dl_path):
 		DirAccess.remove_absolute(_dl_path)
 
 	_http_dl.download_file = _dl_path
 	_is_downloading = true
 	update_status.emit("Güncelleme indiriliyor (%s)..." % latest_version, Color("#3cf2ff"))
-	var headers := ["User-Agent: BumblebeeOptimusCoop/" + APP_VERSION]
+	var headers := [
+		"User-Agent: BumblebeeOptimusCoop/" + APP_VERSION,
+		"Accept: application/octet-stream"
+	]
 	var err := _http_dl.request(download_url, headers)
 	if err != OK:
 		_is_downloading = false
@@ -125,58 +138,82 @@ func start_download_and_apply() -> void:
 
 func _on_download_completed(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
 	_is_downloading = false
-	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
+	if result != HTTPRequest.RESULT_SUCCESS or (response_code != 200 and response_code != 206):
 		update_status.emit("İndirme başarısız (HTTP %d)." % response_code, Color("#f87171"))
 		return
 
-	# Validate downloaded EXE is complete and non-empty (> 1 MB)
+	# Validate downloaded EXE exists, is > 1 MB, and has valid Windows 'MZ' PE header
 	if not FileAccess.file_exists(_dl_path):
 		update_status.emit("İndirilen dosya bulunamadı.", Color("#f87171"))
 		return
 	var f := FileAccess.open(_dl_path, FileAccess.READ)
-	var file_size := f.get_length() if f != null else 0
-	if f != null:
-		f.close()
-	if file_size < 1000000:
+	if f == null:
+		update_status.emit("İndirilen dosya okunamadı.", Color("#f87171"))
+		return
+	var file_size := f.get_length()
+	var header_bytes := f.get_buffer(2)
+	f.close()
+	var valid_pe := header_bytes.size() == 2 and header_bytes[0] == 0x4D and header_bytes[1] == 0x5A
+	if file_size < 1000000 or not valid_pe:
 		DirAccess.remove_absolute(_dl_path)
 		update_status.emit("İndirilen dosya geçersiz veya eksik.", Color("#f87171"))
 		return
 
 	download_progress.emit(1.0)
-	update_status.emit("Güncelleme indirildi! Uygulama yeniden başlatılıyor...", Color("#4ade80"))
+	update_status.emit("Güncelleme kuruluyor ve yeniden başlatılıyor...", Color("#4ade80"))
 	_apply_windows_update_and_restart()
 
 
 func _apply_windows_update_and_restart() -> void:
 	var exe_path := OS.get_executable_path().replace("/", "\\")
 	var src_path := _dl_path.replace("/", "\\")
-	var bat_path := ProjectSettings.globalize_path("user://apply_update.bat")
+	var ps1_path := _get_safe_temp_dir() + "\\transformers_apply_update.ps1"
+	var cur_pid := OS.get_process_id()
 
-	# Retry loop ensures copy succeeds even if game or antivirus briefly locks the EXE
-	var bat_content := "@echo off\r\n"
-	bat_content += "set /a tries=0\r\n"
-	bat_content += ":retry\r\n"
-	bat_content += "set /a tries+=1\r\n"
-	bat_content += "ping 127.0.0.1 -n 2 >nul\r\n"
-	bat_content += "copy /Y \"%s\" \"%s\" >nul 2>&1\r\n" % [src_path, exe_path]
-	bat_content += "if errorlevel 1 (\r\n"
-	bat_content += "  if %tries% LSS 15 goto retry\r\n"
-	bat_content += "  echo Guncelleme uygulanamadi. Lutfen manuel yeniden baslatin.\r\n"
-	bat_content += "  pause\r\n"
-	bat_content += "  exit /b 1\r\n"
-	bat_content += ")\r\n"
-	bat_content += "del /F /Q \"%s\" >nul 2>&1\r\n" % src_path
-	bat_content += "start \"\" \"%s\"\r\n" % exe_path
-	bat_content += "del \"%~f0\" >nul 2>&1\r\n"
+	# PowerShell updater uses -LiteralPath so '&' and spaces in paths NEVER break installation!
+	var ps1 := ""
+	ps1 += "param([int]$OldPid, [string]$SrcPath, [string]$DstPath)\r\n"
+	ps1 += "if ($OldPid -gt 0) {\r\n"
+	ps1 += "  try { Wait-Process -Id $OldPid -Timeout 15 -ErrorAction SilentlyContinue } catch {}\r\n"
+	ps1 += "}\r\n"
+	ps1 += "Start-Sleep -Milliseconds 600\r\n"
+	ps1 += "$ok = $false\r\n"
+	ps1 += "for ($i = 0; $i -lt 25; $i++) {\r\n"
+	ps1 += "  try {\r\n"
+	ps1 += "    Copy-Item -LiteralPath $SrcPath -Destination $DstPath -Force -ErrorAction Stop\r\n"
+	ps1 += "    $ok = $true\r\n"
+	ps1 += "    break\r\n"
+	ps1 += "  } catch {\r\n"
+	ps1 += "    Start-Sleep -Milliseconds 400\r\n"
+	ps1 += "  }\r\n"
+	ps1 += "}\r\n"
+	ps1 += "if ($ok) {\r\n"
+	ps1 += "  Remove-Item -LiteralPath $SrcPath -Force -ErrorAction SilentlyContinue\r\n"
+	ps1 += "  $workDir = Split-Path -Parent $DstPath\r\n"
+	ps1 += "  Start-Process -FilePath $DstPath -WorkingDirectory $workDir\r\n"
+	ps1 += "}\r\n"
+	ps1 += "Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue\r\n"
 
-	var f := FileAccess.open(bat_path, FileAccess.WRITE)
+	var f := FileAccess.open(ps1_path, FileAccess.WRITE)
 	if f == null:
 		update_status.emit("Güncelleme betiği oluşturulamadı.", Color("#f87171"))
 		return
-	f.store_string(bat_content)
+	f.store_string(ps1)
 	f.close()
 
-	OS.create_process("cmd.exe", ["/c", bat_path.replace("/", "\\")])
+	var args := PackedStringArray([
+		"-NoProfile",
+		"-ExecutionPolicy", "Bypass",
+		"-WindowStyle", "Hidden",
+		"-File", ps1_path,
+		"-OldPid", str(cur_pid),
+		"-SrcPath", src_path,
+		"-DstPath", exe_path,
+	])
+	var child_pid := OS.create_process("powershell.exe", args)
+	if child_pid <= 0:
+		update_status.emit("Güncelleyici başlatılamadı; yeni EXE: %s" % src_path, Color("#f87171"))
+		return
 	get_tree().quit()
 
 

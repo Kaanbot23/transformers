@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <ellipse cx="80" cy="136" rx="50" ry="15" fill="#000000" opacity="0.35"/>
+  <circle cx="80" cy="80" r="58" fill="#1d4ed8" opacity="0.16"/>
+  <!-- Police door wings -->
+  <path d="M36 66 L8 36 L44 50 Z" fill="#1e293b" stroke="#020617" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M124 66 L152 36 L116 50 Z" fill="#1e293b" stroke="#020617" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M34 62 L18 46 L42 54 Z" fill="#f8fafc"/>
+  <path d="M126 62 L142 46 L118 54 Z" fill="#f8fafc"/>
+  <!-- Legs -->
+  <rect x="48" y="108" width="24" height="30" rx="6" fill="#1e293b" stroke="#020617" stroke-width="3.5"/>
+  <rect x="88" y="108" width="24" height="30" rx="6" fill="#1e293b" stroke="#020617" stroke-width="3.5"/>
+  <!-- Torso (Black & white police interceptor) -->
+  <polygon points="40,56 120,56 112,112 48,112" fill="#0f172a" stroke="#020617" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="52" y="64" width="56" height="24" rx="4" fill="#f8fafc"/>
+  <rect x="64" y="70" width="32" height="12" rx="2" fill="#1e293b"/>
+  <!-- Police siren shoulder lights -->
+  <rect x="20" y="54" width="22" height="14" rx="4" fill="#ef4444" stroke="#020617" stroke-width="3"/>
+  <rect x="118" y="54" width="22" height="14" rx="4" fill="#3b82f6" stroke="#020617" stroke-width="3"/>
+  <!-- Clawed arms -->
+  <rect x="16" y="70" width="24" height="28" rx="6" fill="#334155" stroke="#020617" stroke-width="3.5"/>
+  <rect x="120" y="70" width="24" height="28" rx="6" fill="#334155" stroke="#020617" stroke-width="3.5"/>
+  <!-- Head (4-eyed Decepticon hunter) -->
+  <polygon points="52,20 108,20 116,56 44,56" fill="#1e293b" stroke="#020617" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="54" y="32" width="52" height="16" rx="4" fill="#020617"/>
+  <circle cx="64" cy="40" r="4.5" fill="#ef4444"/>
+  <circle cx="74" cy="38" r="3" fill="#ef4444"/>
+  <circle cx="96" cy="40" r="4.5" fill="#ef4444"/>
+  <circle cx="86" cy="38" r="3" fill="#ef4444"/>
+</svg>

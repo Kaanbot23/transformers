@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <polygon points="32,4 58,14 48,54 32,60 16,54 6,14" fill="#581c87" stroke="#c084fc" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Sharp Decepticon Crown -->
+  <polygon points="12,16 24,26 16,32" fill="#e879f9"/>
+  <polygon points="52,16 40,26 48,32" fill="#e879f9"/>
+  <polygon points="32,8 37,24 27,24" fill="#c084fc"/>
+  <!-- Fierce Red Eyes -->
+  <polygon points="18,30 30,36 27,40 19,36" fill="#ff2a55"/>
+  <polygon points="46,30 34,36 37,40 45,36" fill="#ff2a55"/>
+  <!-- Angular Chin -->
+  <polygon points="24,42 40,42 32,54" fill="#a855f7"/>
+</svg>

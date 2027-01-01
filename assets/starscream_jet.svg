@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 128" width="176" height="128">
+  <ellipse cx="88" cy="68" rx="70" ry="44" fill="#000000" opacity="0.28"/>
+  <!-- Swept Fighter Jet Wings -->
+  <polygon points="26,64 68,10 104,18 96,64 104,110 68,118" fill="#cbd5e1" stroke="#0f172a" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Red wing stripes -->
+  <polygon points="48,64 74,22 92,26 84,64 92,102 74,106" fill="#dc2626"/>
+  <!-- Fuselage -->
+  <polygon points="12,50 132,46 168,64 132,82 12,78" fill="#94a3b8" stroke="#0f172a" stroke-width="4" stroke-linejoin="round"/>
+  <!-- Golden Cockpit -->
+  <ellipse cx="118" cy="64" rx="22" ry="9" fill="#facc15" stroke="#0f172a" stroke-width="3"/>
+  <!-- Afterburner thrusters -->
+  <rect x="4" y="48" width="14" height="12" rx="3" fill="#f97316"/>
+  <rect x="4" y="68" width="14" height="12" rx="3" fill="#f97316"/>
+</svg>

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 88" width="144" height="88">
+  <!-- Ground shadow -->
+  <ellipse cx="72" cy="48" rx="64" ry="30" fill="#000000" opacity="0.3"/>
+  <!-- Heavy truck wheels -->
+  <rect x="18" y="8" width="24" height="12" rx="4" fill="#0f172a"/>
+  <rect x="18" y="68" width="24" height="12" rx="4" fill="#0f172a"/>
+  <rect x="46" y="8" width="20" height="11" rx="4" fill="#0f172a"/>
+  <rect x="46" y="69" width="20" height="11" rx="4" fill="#0f172a"/>
+  <rect x="96" y="8" width="22" height="12" rx="4" fill="#0f172a"/>
+  <rect x="96" y="68" width="22" height="12" rx="4" fill="#0f172a"/>
+  <!-- Blue rear chassis -->
+  <rect x="12" y="18" width="60" height="52" rx="6" fill="#1d4ed8" stroke="#0f172a" stroke-width="3.5"/>
+  <!-- Metallic hitch plate -->
+  <rect x="20" y="26" width="38" height="36" rx="4" fill="#475569" stroke="#0f172a" stroke-width="2.5"/>
+  <circle cx="38" cy="44" r="8" fill="#1e293b"/>
+  <!-- Red armored semi cab -->
+  <rect x="64" y="14" width="68" height="60" rx="8" fill="#dc2626" stroke="#0f172a" stroke-width="3.5"/>
+  <!-- Classic blue flame / stripe accents -->
+  <polygon points="88,16 128,16 128,28 96,28" fill="#1d4ed8"/>
+  <polygon points="88,72 128,72 128,60 96,60" fill="#1d4ed8"/>
+  <!-- Smokestacks -->
+  <circle cx="68" cy="20" r="5" fill="#cbd5e1" stroke="#0f172a" stroke-width="2"/>
+  <circle cx="68" cy="68" r="5" fill="#cbd5e1" stroke="#0f172a" stroke-width="2"/>
+  <!-- Cab windshield -->
+  <rect x="82" y="22" width="16" height="44" rx="3" fill="#38bdf8" stroke="#0f172a" stroke-width="2.5"/>
+  <line x1="86" y1="26" x2="86" y2="62" stroke="#e0f2fe" stroke-width="3" opacity="0.55"/>
+  <!-- Chrome front grill bumper -->
+  <rect x="128" y="18" width="10" height="52" rx="3" fill="#cbd5e1" stroke="#0f172a" stroke-width="2.5"/>
+  <!-- Headlights -->
+  <rect x="131" y="21" width="5" height="10" rx="1.5" fill="#e0fcff"/>
+  <rect x="131" y="57" width="5" height="10" rx="1.5" fill="#e0fcff"/>
+  <polygon points="138,22 144,16 144,34 138,29" fill="#38bdf8" opacity="0.4"/>
+  <polygon points="138,59 144,54 144,72 138,66" fill="#38bdf8" opacity="0.4"/>
+</svg>
