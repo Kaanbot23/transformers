@@ -52,6 +52,7 @@ var _invuln_timer := 0.0
 var _transform_cd := 0.0
 var _walk_time := 0.0
 var _spark_accum := 0.0
+var input_blocked := false # True while ESC menu is open online
 var _ram_cooldowns: Dictionary = {}
 var _target_pos := Vector2.ZERO
 
@@ -267,10 +268,23 @@ func get_dash_ratio() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	# Always tick cooldowns & invulnerability on BOTH local and remote players
+	# (Crucial: Host needs these ticking for remote Clients so they can shoot and take damage!)
 	for k in _ram_cooldowns.keys():
 		_ram_cooldowns[k] = float(_ram_cooldowns[k]) - delta
 		if float(_ram_cooldowns[k]) <= 0.0:
 			_ram_cooldowns.erase(k)
+
+	if _transform_cd > 0.0:
+		_transform_cd = maxf(0.0, _transform_cd - delta)
+	if _dash_cd_timer > 0.0:
+		_dash_cd_timer = maxf(0.0, _dash_cd_timer - delta)
+		if is_local:
+			dash_changed.emit(get_dash_ratio())
+	if _shoot_timer > 0.0:
+		_shoot_timer = maxf(0.0, _shoot_timer - delta)
+	if _invuln_timer > 0.0:
+		_invuln_timer = maxf(0.0, _invuln_timer - delta)
 
 	# Handle downed & auto-respawn countdown
 	if is_downed:
@@ -291,9 +305,17 @@ func _physics_process(delta: float) -> void:
 	collision_layer = 1 << 1
 	_refresh_label()
 
+	# Visual hit-invulnerability blink for both local and remote
+	if _sprite != null:
+		if _invuln_timer > 0.0:
+			var blink := int(_invuln_timer * 18.0) % 2 == 0
+			_sprite.modulate = Color(1.0, 0.50, 0.50, 0.75) if blink else player_tint
+		else:
+			_sprite.modulate = player_tint
+
 	if not is_local:
 		var prev := global_position
-		global_position = global_position.lerp(_target_pos, clampf(16.0 * delta, 0.0, 1.0))
+		global_position = global_position.lerp(_target_pos, clampf(18.0 * delta, 0.0, 1.0))
 		if is_vehicle:
 			_sprite.rotation = aim_dir.angle()
 			_sprite.flip_h = false
@@ -306,27 +328,11 @@ func _physics_process(delta: float) -> void:
 				_sprite.rotation = lerpf(_sprite.rotation, 0.0, 10.0 * delta)
 		_aim_ring.rotation = aim_dir.angle()
 		_aim_ring.visible = active and not is_vehicle
-		_sprite.modulate = player_tint
 		return
 
-	if not active:
+	if not active or input_blocked:
 		velocity = Vector2.ZERO
 		return
-
-	if _transform_cd > 0.0:
-		_transform_cd -= delta
-	if _dash_cd_timer > 0.0:
-		_dash_cd_timer = maxf(0.0, _dash_cd_timer - delta)
-		dash_changed.emit(get_dash_ratio())
-	if _shoot_timer > 0.0:
-		_shoot_timer -= delta
-
-	if _invuln_timer > 0.0:
-		_invuln_timer = maxf(0.0, _invuln_timer - delta)
-		var blink := int(_invuln_timer * 18.0) % 2 == 0
-		_sprite.modulate = Color(1.0, 0.55, 0.55, 0.75) if blink else player_tint
-	else:
-		_sprite.modulate = player_tint
 
 	# Transform toggle (E or T)
 	if Input.is_action_just_pressed("transform") and _transform_cd <= 0.0:

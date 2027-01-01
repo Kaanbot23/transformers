@@ -587,18 +587,24 @@ func _build_hud() -> void:
 	_update_bar.visible = false
 	mv.add_child(_update_bar)
 
-	# Pause Overlay
-	_pause_overlay = _make_overlay(Color(0.05, 0.07, 0.12, 0.65))
-	var pause_card := _make_center_card(Vector2(380, 260))
+	# Pause / ESC Menu Overlay (works in Solo AND Online!)
+	_pause_overlay = _make_overlay(Color(0.05, 0.07, 0.12, 0.72))
+	var pause_card := _make_center_card(Vector2(400, 310))
 	_pause_overlay.add_child(pause_card)
 	var pv := _make_vbox_in_card(pause_card, 12)
-	var ptitle := _make_label("DURAKLATILDI", 30, Color("#facc15"))
+	var ptitle := _make_label("MENÜ", 30, Color("#facc15"))
 	ptitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pv.add_child(ptitle)
 	var resume_btn := _make_button("DEVAM ET", Color("#3cf2ff"), Color("#082f49"))
 	resume_btn.pressed.connect(toggle_pause)
 	pv.add_child(resume_btn)
-	var menu_p_btn := _make_button("ANA MENÜ / BAĞLANTI", Color("#334155"), Color("#f8fafc"))
+	var restart_p_btn := _make_button("YENİDEN BAŞLAT", Color("#22c55e"), Color("#052e16"))
+	restart_p_btn.pressed.connect(func():
+		if net_mode != NetMode.CLIENT:
+			start_game()
+	)
+	pv.add_child(restart_p_btn)
+	var menu_p_btn := _make_button("ANA MENÜ / ÇIKIŞ", Color("#334155"), Color("#f8fafc"))
 	menu_p_btn.pressed.connect(_disconnect_to_menu)
 	pv.add_child(menu_p_btn)
 	_pause_overlay.visible = false
@@ -1005,7 +1011,12 @@ func rpc_send_player_input(pos: Vector2, angle: float, dashing: bool, firing: bo
 	var p: Bumblebee = _players[sender_id]
 	if p.is_downed:
 		return
-	p.apply_network_state(pos, angle, p.health, p.is_downed, p.get_dash_ratio(), dashing, p.display_name, p.character_id, vehicle, p.respawn_timer)
+	# Server stays strictly authoritative for HP, invuln, downed & respawn_timer
+	p.aim_dir = Vector2.from_angle(angle)
+	p.is_dashing = dashing
+	if vehicle != p.is_vehicle:
+		p.set_vehicle_mode(vehicle, true)
+	p._target_pos = pos
 	p.global_position = pos
 	if not vehicle and firing and p._shoot_timer <= 0.0:
 		p._shoot_timer = p.shoot_cooldown
@@ -1053,7 +1064,7 @@ func rpc_sync_world(snapshot: Dictionary) -> void:
 			p = _players[pid]
 		else:
 			p = _spawn_player(pid, str(pdata["name"]), pid == local_peer_id, pdata["pos"], cid)
-		p.active = (state == GameState.PLAYING)
+		p.active = (state == GameState.PLAYING or (state == GameState.PAUSED and net_mode != NetMode.SOLO))
 		p.pvp_mode = (match_mode == MatchMode.PVP)
 		p.energon_count = int(pdata["energon"])
 		var downed := bool(pdata["downed"])
@@ -1245,15 +1256,18 @@ func _on_retry_pressed() -> void:
 
 
 func toggle_pause() -> void:
-	if net_mode != NetMode.SOLO:
-		return
 	if state == GameState.PLAYING:
 		state = GameState.PAUSED
 		_pause_overlay.visible = true
-		get_tree().paused = true
+		if _local_player != null:
+			_local_player.input_blocked = true
+		if net_mode == NetMode.SOLO:
+			get_tree().paused = true
 	elif state == GameState.PAUSED:
 		state = GameState.PLAYING
 		_pause_overlay.visible = false
+		if _local_player != null:
+			_local_player.input_blocked = false
 		get_tree().paused = false
 
 
@@ -1262,8 +1276,7 @@ func _input(event: InputEvent) -> void:
 		start_game()
 		return
 	if event.is_action_pressed("ui_cancel") and (state == GameState.PLAYING or state == GameState.PAUSED):
-		if net_mode == NetMode.SOLO:
-			toggle_pause()
+		toggle_pause()
 
 
 func _process(delta: float) -> void:
@@ -1282,18 +1295,19 @@ func _process(delta: float) -> void:
 		_wave_banner_timer -= delta
 		_wave_banner.modulate.a = clampf(_wave_banner_timer * 1.3, 0.0, 1.0)
 
-	if state != GameState.PLAYING:
+	if state != GameState.PLAYING and not (state == GameState.PAUSED and net_mode != NetMode.SOLO):
 		return
 
 	if net_mode == NetMode.CLIENT:
 		_sync_timer -= delta
 		if _sync_timer <= 0.0 and _local_player != null:
-			_sync_timer = 0.04
+			_sync_timer = 0.03
+			var firing_now := (not _local_player.input_blocked) and Input.is_action_pressed("shoot")
 			rpc_id(1, "rpc_send_player_input",
 				_local_player.global_position,
 				_local_player.aim_dir.angle(),
 				_local_player.is_dashing,
-				Input.is_action_pressed("shoot"),
+				firing_now,
 				_local_player.is_vehicle
 			)
 		return
@@ -1330,7 +1344,7 @@ func _process(delta: float) -> void:
 	if net_mode == NetMode.HOST:
 		_sync_timer -= delta
 		if _sync_timer <= 0.0:
-			_sync_timer = 0.05
+			_sync_timer = 0.035
 			_broadcast_snapshot()
 
 
@@ -1422,7 +1436,7 @@ func _broadcast_snapshot() -> void:
 	rpc("rpc_sync_world", {
 		"score": score,
 		"wave": wave,
-		"state": state,
+		"state": GameState.PLAYING if (state == GameState.PAUSED and net_mode == NetMode.HOST) else state,
 		"mode": int(match_mode),
 		"pvp_kills": pvp_kills,
 		"winner": _pvp_winner_name,
