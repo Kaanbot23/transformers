@@ -47,16 +47,16 @@ func _build_environment() -> void:
 	env.sky = sky
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.glow_enabled = true
-	env.glow_intensity = 0.85
-	env.glow_bloom = 0.25
+	env.glow_intensity = 0.35
+	env.glow_bloom = 0.10
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 1.05
 	_world_env.environment = env
 	add_child(_world_env)
 
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-52, 32, 0)
-	_sun.light_energy = 1.25
+	_sun.light_energy = 1.65
 	_sun.shadow_enabled = true
 	add_child(_sun)
 
@@ -170,7 +170,7 @@ func apply_wave_theme(wave_num: int) -> void:
 	nmat.albedo_color = ncol
 	nmat.emission_enabled = true
 	nmat.emission = ncol
-	nmat.emission_energy_multiplier = 3.2
+	nmat.emission_energy_multiplier = 1.35
 	_neon_ring.material_override = nmat
 
 	_rebuild_obstacles(w, theme)
@@ -191,7 +191,7 @@ func _rebuild_obstacles(wave_num: int, theme: Dictionary) -> void:
 	trim_mat.albedo_color = ncol
 	trim_mat.emission_enabled = true
 	trim_mat.emission = ncol
-	trim_mat.emission_energy_multiplier = 2.6
+	trim_mat.emission_energy_multiplier = 1.25
 
 	var layout_idx := (wave_num - 1) % 5
 	var positions: Array[Vector3] = []

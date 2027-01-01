@@ -29,6 +29,9 @@ var respawn_timer := 0.0
 var next_proj_id_cb: Callable
 var camera_ref: Camera3D
 
+# Third-person camera yaw (controlled by mouse in main.gd)
+var cam_yaw := 0.0
+
 var max_health := 100
 var health := 100
 var robot_speed := 11.5
@@ -61,13 +64,17 @@ var _shoot_timer := 0.0
 var _invuln_timer := 0.0
 var _transform_cd := 0.0
 var _morph_scale := 1.0
+var _trail_timer := 0.0
 var _ram_cooldowns: Dictionary = {}
 var _target_pos := Vector3.ZERO
 
 var _visual_root: Node3D
 var _robot_rig: Node3D
 var _vehicle_rig: Node3D
-var _aim_laser: MeshInstance3D
+var _anim_player: AnimationPlayer
+var _cur_anim := ""
+var _shoot_anim_timer := 0.0
+var _emote_anim_timer := 0.0
 var _name_label: Label3D
 var _projectiles_parent: Node
 
@@ -93,28 +100,14 @@ func _ready() -> void:
 	_visual_root = Node3D.new()
 	add_child(_visual_root)
 
-	# 3D laser aiming guide in front of robot
-	_aim_laser = MeshInstance3D.new()
-	var lm := BoxMesh.new()
-	lm.size = Vector3(0.08, 0.04, 4.2)
-	_aim_laser.mesh = lm
-	_aim_laser.position = Vector3(0, 0.25, 2.8)
-	var lmat := StandardMaterial3D.new()
-	lmat.albedo_color = Color(0.24, 0.95, 1.0, 0.6)
-	lmat.emission_enabled = true
-	lmat.emission = Color("#3cf2ff")
-	lmat.emission_energy_multiplier = 2.5
-	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_aim_laser.material_override = lmat
-	_visual_root.add_child(_aim_laser)
-
 	_name_label = Label3D.new()
-	_name_label.font_size = 42
+	_name_label.font_size = 38
 	_name_label.outline_size = 10
-	_name_label.outline_modulate = Color(0.04, 0.05, 0.1, 0.95)
+	_name_label.outline_modulate = Color(0.03, 0.04, 0.08, 0.95)
 	_name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_name_label.position = Vector3(0, 3.25, 0)
+	_name_label.position = Vector3(0, 3.15, 0)
+	# Hide own overhead label in 3rd-person so it doesn't clutter the center view
+	_name_label.visible = not is_local
 	add_child(_name_label)
 
 	apply_character(character_id)
@@ -155,7 +148,31 @@ func apply_character(char_id: String) -> void:
 		_vehicle_rig = ModelFactory3D.build_autobot_vehicle(character_id)
 		_visual_root.add_child(_robot_rig)
 		_visual_root.add_child(_vehicle_rig)
+		_anim_player = _robot_rig.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		_cur_anim = ""
+		_play_anim("Idle", 0.1)
 		_update_form_visual()
+
+
+func _play_anim(anim_name: String, blend: float = 0.12, speed_sc: float = 1.0) -> void:
+	if _anim_player == null or not _anim_player.has_animation(anim_name):
+		return
+	if _cur_anim == anim_name and _anim_player.is_playing():
+		return
+	_cur_anim = anim_name
+	_anim_player.play(anim_name, blend, speed_sc)
+
+
+func play_talk_emote(line: String = "") -> void:
+	if is_downed or is_vehicle:
+		return
+	_emote_anim_timer = 1.25
+	var emotes := ["Wave", "Yes", "ThumbsUp"]
+	var pick: String = emotes[randi() % emotes.size()]
+	_cur_anim = ""
+	_play_anim(pick, 0.08, 1.1)
+	if line != "" and get_parent() != null:
+		FX3D.spawn_floating_text(get_parent(), global_position + Vector3(0, 3.6, 0), line, Color(special_color_hex), 46)
 
 
 func _update_form_visual() -> void:
@@ -163,8 +180,6 @@ func _update_form_visual() -> void:
 		_robot_rig.visible = not is_vehicle
 	if _vehicle_rig != null:
 		_vehicle_rig.visible = is_vehicle
-	if _aim_laser != null:
-		_aim_laser.visible = active and not is_vehicle and not is_downed
 
 
 func set_display_name(new_name: String) -> void:
@@ -180,6 +195,7 @@ func set_cosmetic_level(lv: int) -> void:
 func _refresh_label() -> void:
 	if _name_label == null:
 		return
+	_name_label.visible = not is_local
 	if is_downed:
 		_name_label.text = "%s (%.0fs)" % [display_name, ceilf(respawn_timer)] if respawn_timer > 0.0 else "%s [DEVRE DIŞI]" % display_name
 	else:
@@ -207,6 +223,8 @@ func reset_player(spawn_pos: Vector3 = Vector3.ZERO) -> void:
 	global_position = Vector3(spawn_pos.x, 0.0, spawn_pos.z)
 	_target_pos = global_position
 	velocity = Vector3.ZERO
+	aim_dir = Vector3(0, 0, -1)
+	cam_yaw = PI
 	is_dashing = false
 	_dash_timer = 0.0
 	_dash_cd_timer = 0.0
@@ -269,8 +287,12 @@ func get_speed_boost_ratio() -> float:
 	if is_dashing:
 		return 1.0
 	if is_vehicle:
-		return clampf((velocity.length() - 6.0) / maxf(1.0, vehicle_speed - 6.0), 0.0, 1.0)
+		return clampf((velocity.length() - 5.0) / maxf(1.0, vehicle_speed - 5.0), 0.0, 1.0)
 	return 0.0
+
+
+func get_speed_kmh() -> int:
+	return int(round(velocity.length() * 11.5))
 
 
 func apply_network_state(pos: Vector3, yaw: float, hp: int, downed: bool, dash_ratio: float, dashing: bool, new_name: String, char_id: String, vehicle: bool, r_timer: float = 0.0, lv: int = 1) -> void:
@@ -319,10 +341,15 @@ func _physics_process(delta: float) -> void:
 		_shoot_timer = maxf(0.0, _shoot_timer - delta)
 	if _invuln_timer > 0.0:
 		_invuln_timer = maxf(0.0, _invuln_timer - delta)
+	if _shoot_anim_timer > 0.0:
+		_shoot_anim_timer = maxf(0.0, _shoot_anim_timer - delta)
+	if _emote_anim_timer > 0.0:
+		_emote_anim_timer = maxf(0.0, _emote_anim_timer - delta)
 
 	if is_downed:
 		velocity = Vector3.ZERO
 		collision_layer = 0
+		_play_anim("Death", 0.1, 1.0)
 		if _visual_root != null:
 			_visual_root.visible = false
 		if is_server_sim and respawn_timer > 0.0:
@@ -357,39 +384,40 @@ func _physics_process(delta: float) -> void:
 		_transform_cd = 0.28
 		set_vehicle_mode(not is_vehicle, true)
 
-	var in2 := Input.get_vector("left", "right", "up", "down")
-	var move_dir := Vector3(in2.x, 0.0, in2.y)
+	# Talk / Battle-Cry Emote Animation (C key!)
+	if Input.is_physical_key_pressed(KEY_C) and _emote_anim_timer <= 0.0 and not is_vehicle:
+		var lines := ["AUTOBOTLAR, İLERİ!", "HAZIRIM!", "DECEPTICON'LARI DURDURUN!", "CYBERTRON İÇİN!"]
+		play_talk_emote(lines[randi() % lines.size()])
 
-	# 3D Mouse Raycast Aiming onto Arena Plane (y = 0)
+	# True Third-Person Camera-Relative Movement!
+	# cam_fwd points away from the behind-the-back camera (forward in screen space)
+	var cam_fwd := Vector3(sin(cam_yaw), 0.0, cos(cam_yaw)).normalized()
+	var cam_right := Vector3(-cos(cam_yaw), 0.0, sin(cam_yaw)).normalized()
+
+	var in_fwd := Input.get_axis("down", "up")     # W = +1, S = -1
+	var in_str := Input.get_axis("left", "right")  # D = +1, A = -1
+	var move_dir := (cam_fwd * in_fwd + cam_right * in_str)
+	if move_dir.length_squared() > 1.0:
+		move_dir = move_dir.normalized()
+
+	# In Third-Person Robot mode: character faces where the camera is aiming (forward over shoulder)!
+	# In Third-Person Vehicle mode: vehicle turns smoothly toward movement direction (or camera forward)!
 	if is_vehicle:
 		if move_dir.length_squared() > 0.01:
 			var target_yaw := atan2(move_dir.x, move_dir.z)
 			var cur_yaw := atan2(aim_dir.x, aim_dir.z)
-			var ny := lerp_angle(cur_yaw, target_yaw, clampf(10.0 * delta, 0.0, 1.0))
+			var ny := lerp_angle(cur_yaw, target_yaw, clampf(9.0 * delta, 0.0, 1.0))
 			aim_dir = Vector3(sin(ny), 0.0, cos(ny))
 	else:
-		var aimed := false
-		if camera_ref != null and is_instance_valid(camera_ref):
-			var mpos := get_viewport().get_mouse_position()
-			var ro := camera_ref.project_ray_origin(mpos)
-			var rd := camera_ref.project_ray_normal(mpos)
-			if absf(rd.y) > 0.001:
-				var t_hit := (1.0 - ro.y) / rd.y
-				if t_hit > 0.0:
-					var hit_pt := ro + rd * t_hit
-					var to_hit := Vector3(hit_pt.x - global_position.x, 0.0, hit_pt.z - global_position.z)
-					if to_hit.length_squared() > 0.15:
-						aim_dir = to_hit.normalized()
-						aimed = true
-		if not aimed and move_dir.length_squared() > 0.01:
-			aim_dir = move_dir.normalized()
+		aim_dir = cam_fwd
 
 	if _visual_root != null and aim_dir.length_squared() > 0.001:
-		_visual_root.rotation.y = atan2(aim_dir.x, aim_dir.z)
+		var target_vis_yaw := atan2(aim_dir.x, aim_dir.z)
+		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_vis_yaw, clampf(16.0 * delta, 0.0, 1.0))
 	_update_form_visual()
 
 	if Input.is_action_just_pressed("dash") and _dash_cd_timer <= 0.0 and _dash_timer <= 0.0:
-		_dash_dir = move_dir.normalized() if move_dir.length_squared() > 0.01 else aim_dir
+		_dash_dir = move_dir.normalized() if move_dir.length_squared() > 0.01 else cam_fwd
 		_dash_timer = dash_duration
 		_dash_cd_timer = dash_cooldown
 		_invuln_timer = maxf(_invuln_timer, dash_duration + 0.08)
@@ -408,12 +436,40 @@ func _physics_process(delta: float) -> void:
 	else:
 		is_dashing = false
 		var target_vel := move_dir * base_spd
-		var accel := 0.02 if is_vehicle else 0.0008
+		var accel := 0.025 if is_vehicle else 0.0008
 		velocity = velocity.lerp(target_vel, 1.0 - pow(accel, delta))
+
+	# Exhaust spark/boost trail when driving fast in vehicle mode or dashing!
+	if (is_vehicle and velocity.length() > 10.0) or is_dashing:
+		_trail_timer -= delta
+		if _trail_timer <= 0.0:
+			_trail_timer = 0.075
+			var rear_pos := global_position + Vector3(0, 0.45, 0) - aim_dir * 1.65
+			FX3D.spawn_burst(get_parent(), rear_pos, Color("#f97316") if is_vehicle else Color(special_color_hex), 0.75, 0.22)
 
 	velocity.y = 0.0
 	move_and_slide()
 	global_position.y = 0.0
+
+	# Drive 3D Skeletal Robot Animations (Idle, Walking, Running, Shooting Punch, Talk/Wave Emote) & Vehicle Lean!
+	if is_vehicle and _vehicle_rig != null:
+		var target_pitch := clampf(-velocity.length() * 0.004, -0.09, 0.0) if is_dashing else 0.0
+		var target_roll := clampf(-in_str * 0.14, -0.18, 0.18)
+		_vehicle_rig.rotation.x = lerpf(_vehicle_rig.rotation.x, target_pitch, clampf(8.0 * delta, 0.0, 1.0))
+		_vehicle_rig.rotation.z = lerpf(_vehicle_rig.rotation.z, target_roll, clampf(8.0 * delta, 0.0, 1.0))
+	elif not is_vehicle:
+		if _shoot_anim_timer > 0.0:
+			_play_anim("Punch", 0.05, 2.2)
+		elif _emote_anim_timer > 0.0:
+			pass
+		else:
+			var spd := velocity.length()
+			if spd > 4.5:
+				_play_anim("Running", 0.12, 1.25)
+			elif spd > 0.6:
+				_play_anim("Walking", 0.12, 1.15)
+			else:
+				_play_anim("Idle", 0.15, 1.0)
 
 	# Vehicle / Dash ramming in 3D
 	if is_server_sim and (is_vehicle or is_dashing) and velocity.length() > 7.0:
@@ -427,7 +483,7 @@ func _physics_process(delta: float) -> void:
 				continue
 			if collider.has_method("take_damage"):
 				_ram_cooldowns[cid] = 0.28
-				var push_dir := (collider.global_position - global_position)
+				var push_dir: Vector3 = collider.global_position - global_position
 				push_dir.y = 0.0
 				collider.take_damage(ram_damage, push_dir.normalized() * 14.0, peer_id)
 				FX3D.spawn_burst(get_parent(), collider.global_position + Vector3(0, 1.0, 0), Color(special_color_hex), 1.8, 0.28)
@@ -437,9 +493,12 @@ func _physics_process(delta: float) -> void:
 				collider.take_player_damage(int(ram_damage * 0.8), peer_id)
 				rammed.emit(collider.global_position)
 
-	# LEFT CLICK (shoot) = Continuous Basic Fire
+	# LEFT CLICK (shoot) = Continuous Basic Fire along 3rd-person crosshair direction
 	if not is_vehicle and Input.is_action_pressed("shoot") and _shoot_timer <= 0.0:
 		_shoot_timer = shoot_cooldown
+		_shoot_anim_timer = 0.24
+		_cur_anim = ""
+		_play_anim("Punch", 0.04, 2.4)
 		if is_server_sim and _projectiles_parent != null:
 			_fire_bolt()
 		fired.emit(aim_dir, character_id)
@@ -447,6 +506,9 @@ func _physics_process(delta: float) -> void:
 	# RIGHT CLICK (special / Q) = Character-specific Special Bomb
 	if not is_vehicle and Input.is_action_pressed("special") and _special_cd_timer <= 0.0:
 		_special_cd_timer = special_cooldown
+		_shoot_anim_timer = 0.32
+		_cur_anim = ""
+		_play_anim("Punch", 0.04, 1.8)
 		special_changed.emit(0.0)
 		if is_server_sim and _projectiles_parent != null:
 			fire_special_bomb()
@@ -456,14 +518,14 @@ func _physics_process(delta: float) -> void:
 func _trigger_optimus_shockwave() -> void:
 	FX3D.spawn_burst(get_parent(), global_position + Vector3(0, 1.0, 0), Color("#38bdf8"), 5.2, 0.38)
 	for e in get_tree().get_nodes_in_group("enemies"):
-		if e is Node3D and global_position.distance_to(e.global_position) < 5.2:
-			var push := (e.global_position - global_position)
+		if e is Node3D and global_position.distance_to((e as Node3D).global_position) < 5.2:
+			var push: Vector3 = (e as Node3D).global_position - global_position
 			push.y = 0.0
 			if e.has_method("take_damage"):
 				e.take_damage(26, push.normalized() * 14.0, peer_id)
 	if pvp_mode:
 		for p in get_tree().get_nodes_in_group("player"):
-			if p is Node3D and p != self and global_position.distance_to(p.global_position) < 4.8:
+			if p is Node3D and p != self and global_position.distance_to((p as Node3D).global_position) < 4.8:
 				if p.has_method("take_player_damage"):
 					p.take_player_damage(22, peer_id)
 
@@ -480,7 +542,7 @@ func _fire_bolt() -> void:
 	bolt.damage = bolt_damage
 	bolt.bolt_style = bolt_style
 	bolt.piercing = bolt_piercing
-	bolt.global_position = global_position + Vector3(0, 1.25, 0) + aim_dir.normalized() * 1.4
+	bolt.position = global_position + Vector3(0, 1.35, 0) + aim_dir.normalized() * 1.4
 	_projectiles_parent.add_child(bolt)
 
 
@@ -517,7 +579,7 @@ func fire_special_bomb() -> void:
 		bomb.speed = spd
 		bomb.damage = special_damage
 		bomb.lifetime = life
-		bomb.global_position = global_position + Vector3(0, 1.25, 0) + bomb.direction * 1.5
+		bomb.position = global_position + Vector3(0, 1.35, 0) + bomb.direction * 1.5
 		bomb.bomb_exploded.connect(func(pos, col_hex, bkind): bomb_detonated.emit(pos, col_hex, bkind))
 		_projectiles_parent.add_child(bomb)
 

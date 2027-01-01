@@ -6,7 +6,7 @@ static func spawn_burst(parent: Node, pos: Vector3, color: Color, radius: float 
 	if parent == null:
 		return
 	var fx := _BurstNode3D.new()
-	fx.global_position = pos
+	fx.position = pos
 	fx.color = color
 	fx.max_radius = radius
 	fx.duration = duration
@@ -17,7 +17,7 @@ static func spawn_floating_text(parent: Node, pos: Vector3, text: String, color:
 	if parent == null:
 		return
 	var ft := _FloatText3D.new()
-	ft.global_position = pos
+	ft.position = pos
 	ft.label_text = text
 	ft.label_color = color
 	ft.label_size = font_size

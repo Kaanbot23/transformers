@@ -104,9 +104,10 @@ func _detonate_bomb() -> void:
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not (e is Node3D) or not is_instance_valid(e):
 			continue
-		var dist := global_position.distance_to(e.global_position)
+		var e3d := e as Node3D
+		var dist := global_position.distance_to(e3d.global_position)
 		if dist <= explosion_radius:
-			var push_dir := (e.global_position - global_position)
+			var push_dir: Vector3 = e3d.global_position - global_position
 			push_dir.y = 0.0
 			push_dir = push_dir.normalized()
 			var falloff := clampf(1.0 - (dist / (explosion_radius * 1.45)), 0.45, 1.0)

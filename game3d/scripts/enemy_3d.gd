@@ -26,6 +26,9 @@ var last_attacker_peer_id := 1
 var _visual_root: Node3D
 var _robot_rig: Node3D
 var _alt_rig: Node3D
+var _anim_player: AnimationPlayer
+var _cur_anim := ""
+var _shoot_anim_timer := 0.0
 var _slow_timer := 0.0
 var _slow_factor := 1.0
 var _shoot_timer := 1.4
@@ -68,9 +71,20 @@ func _ready() -> void:
 		_alt_rig.visible = false
 		_visual_root.add_child(_robot_rig)
 		_visual_root.add_child(_alt_rig)
+		_anim_player = _robot_rig.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		_play_anim("Wave", 0.1, 1.0)
 	else:
 		_robot_rig = ModelFactory3D.build_enemy_drone(enemy_type)
 		_visual_root.add_child(_robot_rig)
+
+
+func _play_anim(anim_name: String, blend: float = 0.12, speed_sc: float = 1.0) -> void:
+	if _anim_player == null or not _anim_player.has_animation(anim_name):
+		return
+	if _cur_anim == anim_name and _anim_player.is_playing():
+		return
+	_cur_anim = anim_name
+	_anim_player.play(anim_name, blend, speed_sc)
 
 
 func _set_boss_alt_mode(alt: bool) -> void:
@@ -127,6 +141,8 @@ func _physics_process(delta: float) -> void:
 		_slow_timer = maxf(0.0, _slow_timer - delta)
 		if _slow_timer <= 0.0:
 			_slow_factor = 1.0
+	if _shoot_anim_timer > 0.0:
+		_shoot_anim_timer = maxf(0.0, _shoot_anim_timer - delta)
 
 	var target := _get_nearest_target()
 	if target == null:
@@ -164,6 +180,14 @@ func _physics_process(delta: float) -> void:
 	velocity.y = 0.0
 	move_and_slide()
 	global_position.y = 0.0
+
+	if enemy_type == "boss" and not is_alt_mode:
+		if _shoot_anim_timer > 0.0:
+			_play_anim("Punch", 0.06, 1.8)
+		elif velocity.length() > 1.5:
+			_play_anim("Running", 0.14, 1.05)
+		else:
+			_play_anim("Idle", 0.15, 1.0)
 
 	for i in range(get_slide_collision_count()):
 		var col := get_slide_collision(i)
@@ -294,8 +318,12 @@ func _spawn_enemy_bolt(dir: Vector3, bolt_speed: float, dmg: int, style: String 
 	bolt.speed = bolt_speed
 	bolt.damage = dmg
 	bolt.lifetime = 3.2 if enemy_type == "boss" else 2.8
-	bolt.global_position = global_position + Vector3(0, 1.4, 0) + dir.normalized() * (2.2 if enemy_type == "boss" else 1.2)
+	bolt.position = global_position + Vector3(0, 1.4, 0) + dir.normalized() * (2.2 if enemy_type == "boss" else 1.2)
 	projectiles_parent.add_child(bolt)
+	if enemy_type == "boss" and not is_alt_mode:
+		_shoot_anim_timer = 0.28
+		_cur_anim = ""
+		_play_anim("Punch", 0.05, 1.8)
 	shot_fired.emit(dir, bolt.global_position)
 
 

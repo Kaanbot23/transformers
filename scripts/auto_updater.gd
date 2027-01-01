@@ -5,7 +5,7 @@ signal update_status(message: String, color: Color)
 signal update_available(version_tag: String, download_url: String, release_url: String, notes: String)
 signal download_progress(ratio: float)
 
-const APP_VERSION := "1.3.0"
+const APP_VERSION := "1.4.0"
 const GITHUB_REPO := "Kaanbot23/transformers"
 const LATEST_RELEASE_API := "https://api.github.com/repos/%s/releases/latest" % GITHUB_REPO
 
